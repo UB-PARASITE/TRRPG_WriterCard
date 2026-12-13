@@ -52,7 +52,6 @@ const categories=[
 ];
 const stage=document.getElementById('stage'),bg=document.getElementById('stageBg'),assetsEl=document.getElementById('assets'),props=document.getElementById('properties');
 let tree=[],active='Background',layers=[],selected=null,drag=null,playerCounter=0,avatarPart='Border',avatarGroup=null;
-const initialBackground=url('Background/ProfileBgDefault.png');
 let undoStack=[],redoStack=[],historyLock=false;
 function snapshot(){return{bg:bg.src,layers:[...layers],selected,avatarGroup,objects:layers.map(o=>({o,x:o.x,y:o.y,w:o.w,h:o.h,rotation:o.rotation,flipX:o.flipX,kind:o.kind,text:o.text,color:o.color,fontSize:o.fontSize,align:o.align,path:o.path,parts:o.parts?{...o.parts}:null,partVisibility:o.parts?Object.fromEntries(Object.entries(o.parts).map(([k,v])=>[k,v.style.display])):null,spineVisibility:o.spineParts?.map(p=>({p,visible:p.visible,attachment:p.slot.getAttachment?.()||p.slot.attachment}))}))}}
 function updateHistoryButtons(){$('undoBtn').disabled=!undoStack.length;$('redoBtn').disabled=!redoStack.length}
@@ -63,6 +62,7 @@ function redo(){if(!redoStack.length)return;undoStack.push(snapshot());restoreSt
 function resetInitial(){checkpoint();layers.forEach(o=>o.el.remove());layers=[];selected=null;avatarGroup=null;bg.src=initialBackground;renderProperties();renderLayerList()}
 
 const $=id=>document.getElementById(id),url=p=>ROOT+p.split('/').map(encodeURIComponent).join('/');
+const initialBackground=url('Background/ProfileBgDefault.png');
 const imageExt=p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p);
 function label(p){return p.split('/').pop().replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}
 function assetKey(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/\s*\(\d+\)$/,'').replace(/[^a-z0-9]/gi,'').toLowerCase()}
