@@ -65,9 +65,11 @@ function resetInitial(){checkpoint();layers.forEach(o=>o.el.remove());layers=[];
 const $=id=>document.getElementById(id),url=p=>ROOT+p.split('/').map(encodeURIComponent).join('/');
 const imageExt=p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p);
 function label(p){return p.split('/').pop().replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}
+function assetKey(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/\s*\(\d+\)$/,'').replace(/[^a-z0-9]/gi,'').toLowerCase()}
+function previewPath(item){const key=assetKey(item.path);if(active==='Character'){const match=tree.find(x=>x.path.startsWith('CharacterIcon/')&&imageExt(x.path)&&assetKey(x.path)===key);if(match)return match.path}if(active==='Background'){const match=tree.find(x=>x.path.startsWith('Background/Icon/')&&imageExt(x.path)&&assetKey(x.path)===key);if(match)return match.path}return item.path}
 function listFor(cat){if(cat==='Avatar')return tree.filter(x=>x.path.startsWith(avatarPart+'/')&&imageExt(x.path));if(cat==='Character')return tree.filter(x=>x.path.startsWith('Character/')&&/\.atlas$/i.test(x.path));return tree.filter(x=>x.path.startsWith(cat+'/')&&imageExt(x.path)&&!x.path.includes('/Icon/'))}
 function setCategory(cat){active=cat;$('categoryTitle').textContent=(categories.find(x=>x[0]===cat)||['','頭像'])[1];$('avatarGroup').hidden=cat!=='Avatar';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));renderAssets()}
-function renderAssets(){const q=$('search').value.trim().toLowerCase();const items=listFor(active).filter(x=>label(x.path).toLowerCase().includes(q));$('count').textContent=items.length+' 項';assetsEl.innerHTML='';if(!items.length){assetsEl.innerHTML='<div class="empty">此分類沒有符合的素材</div>';return}items.forEach(item=>{const b=document.createElement('button');b.className='asset';const im=document.createElement('img');im.loading='lazy';im.src=url(item.path);im.onerror=()=>{im.style.display='none'};const sp=document.createElement('span');sp.textContent=label(item.path);b.append(im,sp);b.title=item.path;b.onclick=()=>addAsset(item.path);assetsEl.append(b)})}
+function renderAssets(){const q=$('search').value.trim().toLowerCase();const items=listFor(active).filter(x=>label(x.path).toLowerCase().includes(q));$('count').textContent=items.length+' 項';assetsEl.innerHTML='';if(!items.length){assetsEl.innerHTML='<div class="empty">此分類沒有符合的素材</div>';return}items.forEach(item=>{const b=document.createElement('button');b.className='asset';const im=document.createElement('img');im.loading='lazy';im.src=url(previewPath(item));im.onerror=()=>{im.style.display='none'};const sp=document.createElement('span');sp.textContent=label(item.path);b.append(im,sp);b.title=item.path;b.onclick=()=>addAsset(item.path);assetsEl.append(b)})}
 function addText(){const el=document.createElement('div');el.className='text-layer';el.textContent='輸入文字';const o=makeLayer('文字',el,.2,.4,.6,.2);o.kind='text';o.text='輸入文字';o.color='#ffffff';o.fontSize=40;apply(o);select(o)}
 function addAsset(path){checkpoint();if(active==='Background'||path.startsWith('Background/')){bg.src=url(path);return}if(active==='Avatar'){addAvatarPart(path);return}
  if(path.startsWith('Character/')){const base=path.replace(/\.atlas$/i,'');const skel=tree.find(x=>x.path===base+'.skel');const png=tree.find(x=>x.path===base+'.png');if(!skel||!png){alert('找不到此角色完整的 .skel / .atlas / .png 檔案');return}const el=document.createElement('div');el.className='spine-host';const layer=makeLayer(path,el,.30,.08,.42,.82);layer.kind='spine';layer.assets={atlas:path,skeleton:skel.path};mountSpine(layer);return}
@@ -93,7 +95,23 @@ function syncLayerOrder(){layers.forEach(o=>stage.append(o.el));renderLayerList(
 function moveLayer(delta){if(!selected)return;checkpoint();const from=layers.indexOf(selected),to=Math.max(0,Math.min(layers.length-1,from+delta));if(from===to)return;const moved=layers.splice(from,1)[0];layers.splice(to,0,moved);syncLayerOrder()}
 function removeSelected(){if(!selected)return;const o=selected;o.el.remove();layers=layers.filter(x=>x!==o);if(o.kind==='avatar')avatarGroup=null;select(null)}
 $('addTextBtn').onclick=()=>{checkpoint();addText()};$('deleteBtn').onclick=()=>{checkpoint();removeSelected()};$('frontBtn').onclick=()=>{if(selected){checkpoint();layers=layers.filter(x=>x!==selected);layers.push(selected);syncLayerOrder()}};$('backBtn').onclick=()=>{if(selected){checkpoint();layers=layers.filter(x=>x!==selected);layers.unshift(selected);syncLayerOrder()}};$('upOneBtn').onclick=()=>moveLayer(1);$('downOneBtn').onclick=()=>moveLayer(-1);$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;$('resetBtn').onclick=()=>{const answer=prompt('此操作會清除目前畫布上的所有物件並還原預設背景。\n請輸入大寫英文字母 F 以確認：');if(answer==='F')resetInitial()};
-$('search').oninput=renderAssets;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}});
+$('search').oninput=renderAssets;
+function isEditingField(target){return !!target.closest('input,textarea,select,[contenteditable="true"]')}
+document.addEventListener('keydown',e=>{
+ if(isEditingField(e.target))return;
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return}
+ if(!selected)return;
+ if(e.key==='Delete'){e.preventDefault();checkpoint();removeSelected();return}
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();const step=e.shiftKey?10:1;checkpoint();
+  if(e.key==='ArrowLeft')selected.x-=step/1024;
+  if(e.key==='ArrowRight')selected.x+=step/1024;
+  if(e.key==='ArrowUp')selected.y-=step/564;
+  if(e.key==='ArrowDown')selected.y+=step/564;
+  apply(selected);renderProperties();renderLayerList();
+ }
+});
 categories.forEach(([cat,name])=>{const b=document.createElement('button');b.textContent=name;b.dataset.cat=cat;b.onclick=()=>setCategory(cat);$('tabs').append(b)});
 document.querySelectorAll('#avatarGroup button').forEach(b=>b.onclick=()=>{active='Avatar';avatarPart=b.dataset.cat;document.querySelectorAll('#avatarGroup button').forEach(x=>x.classList.toggle('active',x===b));$('categoryTitle').textContent='頭像 · '+({Border:'頭像框',CharacterIconBackground:'頭像背景',CharacterIcon:'角色圖示'}[avatarPart]);renderAssets()});
 function loadImage(src){return new Promise((resolve,reject)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>resolve(im);im.onerror=reject;im.src=src})}
