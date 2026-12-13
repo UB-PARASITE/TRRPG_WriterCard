@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>作家卡片製作器</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@esotericsoftware/spine-player@4.1.23/dist/spine-player.css">
+<style>
+:root{color-scheme:dark;--bg:#11151c;--panel:#1b222d;--line:#303b4b;--muted:#9aa8ba;--accent:#a7c7ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf2f8;font:14px/1.45 system-ui,"Noto Sans TC",sans-serif;height:100vh;overflow:hidden}
+header{height:54px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:#151b24}
+h1{font-size:16px;margin:0;font-weight:650}button,select,input{font:inherit;color:inherit}button{background:#293548;border:1px solid #40516a;border-radius:7px;padding:7px 11px;cursor:pointer}button:hover{background:#354660}button.primary{background:#547db8;border-color:#6d96d0;color:white}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100vh - 54px)}.work{display:flex;flex-direction:column;min-width:0;padding:14px;gap:10px}.stage-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#283343,#151b24 70%);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#stage{position:relative;width:min(100%,900px);height:min(100%,650px);aspect-ratio:900/650;background:#222;overflow:hidden;box-shadow:0 12px 40px #0008;touch-action:none}
+.layer{position:absolute;transform-origin:center center;user-select:none;touch-action:none;cursor:move}.layer img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}.layer.selected{outline:1px dashed #b7d2ff;outline-offset:2px}.layer .spine-host{width:100%;height:100%}.layer .spine-host canvas{width:100%!important;height:100%!important}
+#stageBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hint{color:var(--muted);font-size:12px;margin-left:auto}
+aside{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:4px;padding:10px;border-bottom:1px solid var(--line);overflow:auto}.tabs button{white-space:nowrap;font-size:12px;padding:6px 9px}.tabs button.active{background:#415a7c;border-color:#6c8db8}
+.panel-head{padding:12px 14px 6px;display:flex;align-items:center;justify-content:space-between}.panel-head h2{font-size:14px;margin:0}.assets{padding:10px;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;min-height:0;flex:1}
+.asset{border:1px solid var(--line);background:#151b24;border-radius:7px;padding:5px;cursor:pointer;min-width:0;text-align:center}.asset:hover{border-color:#8aaddc}.asset img{width:100%;height:86px;object-fit:contain;display:block;background:#202936;border-radius:4px}.asset span{display:block;font-size:11px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}
+.search{margin:8px 10px 0;width:calc(100% - 20px);background:#111720;border:1px solid var(--line);border-radius:7px;padding:8px}
+.inspector{border-top:1px solid var(--line);padding:12px;max-height:42%;overflow:auto}.inspector h3{font-size:13px;margin:0 0 9px}.field{display:grid;grid-template-columns:74px 1fr 44px;gap:8px;align-items:center;margin:8px 0}.field label{color:var(--muted);font-size:12px}.field input[type=range]{width:100%}.field input[type=number],.field select{width:100%;background:#111720;border:1px solid var(--line);border-radius:5px;padding:5px}.field output{font-size:11px;text-align:right;color:var(--muted)}.rowbtn{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.empty{color:var(--muted);font-size:12px;padding:20px;text-align:center;grid-column:1/-1}
+#status{font-size:12px;color:var(--muted)}.avatar-group{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 8px}.avatar-group button{font-size:11px}
+@media(max-width:850px){body{overflow:auto;height:auto}.app{height:auto;min-height:calc(100vh - 54px);grid-template-columns:1fr}.work{height:65vh}aside{min-height:620px;border-left:0;border-top:1px solid var(--line)}.assets{max-height:380px}}
+</style>
+</head>
+<body>
+<header><h1>作家卡片製作器</h1><div class="toolbar"><span id="status">正在載入素材索引…</span><button id="undoBtn">復原選取</button><button id="exportBtn" class="primary">匯出 PNG</button></div></header>
+<div class="app">
+<main class="work">
+ <div class="stage-wrap"><div id="stage"><img id="stageBg" alt="卡片背景" src="https://raw.githubusercontent.com/UB-PARASITE/TRRPG_WriterCard/main/Background/ProfileBgDefault.png"></div></div>
+ <div class="toolbar"><button id="deleteBtn">刪除選取物件</button><button id="frontBtn">移至最上層</button><button id="backBtn">移至最下層</button><span class="hint">拖曳移動；選取後使用下方設定旋轉及大小</span></div>
+</main>
+<aside>
+ <div class="tabs" id="tabs"></div>
+ <div class="panel-head"><h2 id="categoryTitle">背景</h2><span id="count" class="hint"></span></div>
+ <input class="search" id="search" placeholder="搜尋素材名稱…">
+ <div class="avatar-group" id="avatarGroup" hidden>
+  <button data-cat="Border">頭像框</button><button data-cat="CharacterIconBackground">頭像背景</button><button data-cat="CharacterIcon">頭像角色</button>
+ </div>
+ <div class="assets" id="assets"><div class="empty">正在讀取素材…</div></div>
+ <section class="inspector"><h3>特殊設定</h3><div id="properties" class="empty">選取畫布上的物件以調整設定</div></section>
+</aside>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@esotericsoftware/spine-player@4.1.23/dist/iife/spine-player.js"></script>
+<script>
+(()=>{
+const OWNER='UB-PARASITE',REPO='TRRPG_WriterCard',BRANCH='main',ROOT='https://raw.githubusercontent.com/'+OWNER+'/'+REPO+'/'+BRANCH+'/';
+const categories=[
+ ['Background','背景'],['Attribution','親和屬性'],['Character','角色立繪'],['Decoration','裝飾物'],['Emoticon','表情貼圖'],['Role','類型'],['Signature','角色簽名'],['StoryTitle','故事標題'],['Weapon','武器'],['Avatar','頭像']
+];
+const stage=document.getElementById('stage'),bg=document.getElementById('stageBg'),assetsEl=document.getElementById('assets'),props=document.getElementById('properties');
+let tree=[],active='Background',layers=[],selected=null,drag=null,playerCounter=0;
+const $=id=>document.getElementById(id),url=p=>ROOT+p.split('/').map(encodeURIComponent).join('/');
+const imageExt=p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p);
+function label(p){return p.split('/').pop().replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}
+function listFor(cat){if(cat==='Avatar')return tree.filter(x=>['Border','CharacterIconBackground','CharacterIcon'].includes(x.path.split('/')[0])&&imageExt(x.path));if(cat==='Character')return tree.filter(x=>x.path.startsWith('Character/')&&/\.atlas$/i.test(x.path));return tree.filter(x=>x.path.startsWith(cat+'/')&&imageExt(x.path)&&!x.path.includes('/Icon/'))}
+function setCategory(cat){active=cat;$('categoryTitle').textContent=(categories.find(x=>x[0]===cat)||['','頭像'])[1];$('avatarGroup').hidden=cat!=='Avatar';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.cat===cat));renderAssets()}
+function renderAssets(){const q=$('search').value.trim().toLowerCase();const items=listFor(active).filter(x=>label(x.path).toLowerCase().includes(q));$('count').textContent=items.length+' 項';assetsEl.innerHTML='';if(!items.length){assetsEl.innerHTML='<div class="empty">此分類沒有符合的素材</div>';return}items.forEach(item=>{const b=document.createElement('button');b.className='asset';const im=document.createElement('img');im.loading='lazy';im.src=url(item.path);im.onerror=()=>{im.style.display='none'};const sp=document.createElement('span');sp.textContent=label(item.path);b.append(im,sp);b.title=item.path;b.onclick=()=>addAsset(item.path);assetsEl.append(b)})}
+function addAsset(path){if(active==='Background'||path.startsWith('Background/')){bg.src=url(path);return}
+ if(path.startsWith('Character/')){const base=path.replace(/\.atlas$/i,'');const skel=tree.find(x=>x.path===base+'.skel');const png=tree.find(x=>x.path===base+'.png');if(!skel||!png){alert('找不到此角色完整的 .skel / .atlas / .png 檔案');return}const el=document.createElement('div');el.className='spine-host';const layer=makeLayer(path,el,.30,.08,.42,.82);layer.kind='spine';layer.assets={atlas:path,skeleton:skel.path};mountSpine(layer);return}
+ const im=document.createElement('img');im.src=url(path);makeLayer(path,im,.34,.34,.32,.32);
+}
+function makeLayer(path,node,x,y,w,h){const el=document.createElement('div');el.className='layer';el.dataset.path=path;el.style.left=(x*100)+'%';el.style.top=(y*100)+'%';el.style.width=(w*100)+'%';el.style.height=(h*100)+'%';el.style.transform='rotate(0deg)';el.append(node);stage.append(el);const obj={el,path,x,y,w,h,rotation:0,kind:'image',player:null};layers.push(obj);select(obj);el.addEventListener('pointerdown',e=>{if(e.target.closest('button,select,input'))return;e.preventDefault();select(obj);drag={obj,startX:e.clientX,startY:e.clientY,x:obj.x,y:obj.y};el.setPointerCapture(e.pointerId)});el.addEventListener('pointermove',e=>{if(!drag||drag.obj!==obj)return;const r=stage.getBoundingClientRect();obj.x=drag.x+(e.clientX-drag.startX)/r.width;obj.y=drag.y+(e.clientY-drag.startY)/r.height;apply(obj)});el.addEventListener('pointerup',()=>drag=null);apply(obj);return obj}
+function apply(o){o.el.style.left=o.x*100+'%';o.el.style.top=o.y*100+'%';o.el.style.width=o.w*100+'%';o.el.style.height=o.h*100+'%';o.el.style.transform='rotate('+o.rotation+'deg)'}
+function select(o){if(selected)selected.el.classList.remove('selected');selected=o;if(o)o.el.classList.add('selected');renderProperties()}
+function renderProperties(){if(!selected){props.className='empty';props.textContent='選取畫布上的物件以調整設定';return}props.className='';const o=selected;props.innerHTML='';
+ const fields=[['大小',o.w*100,'size'],['旋轉',o.rotation,'rotation'],['水平位置',o.x*100,'x'],['垂直位置',o.y*100,'y']];
+ fields.forEach(([name,val,key])=>{const f=document.createElement('div');f.className='field';const l=document.createElement('label');l.textContent=name;const i=document.createElement('input');i.type='range';i.min=key==='rotation'?-180:0;i.max=key==='rotation'?180:100;i.value=val;i.step=1;const out=document.createElement('output');out.textContent=Math.round(val)+(key==='rotation'?'°':'%');i.oninput=()=>{const n=+i.value;out.textContent=n+(key==='rotation'?'°':'%');if(key==='size'){const ratio=o.h/o.w;o.w=n/100;o.h=o.w*ratio}else if(key==='rotation')o.rotation=n;else o[key]=n/100;apply(o)};f.append(l,i,out);props.append(f)});
+ const btns=document.createElement('div');btns.className='rowbtn';const del=document.createElement('button');del.textContent='刪除此物件';del.onclick=()=>removeSelected();btns.append(del);props.append(btns);
+ if(o.kind==='spine'){const h=document.createElement('div');h.innerHTML='<hr><h3>Spine 動畫控制</h3><div class="field"><label>動畫</label><select id="animSelect"><option>載入中…</option></select><span></span></div><div class="field"><label>動畫時間</label><input id="timeSeek" type="range" min="0" max="10" step=".01" value="0"><output id="timeOut">0.00s</output></div><div class="rowbtn"><button id="pauseAnim">暫停</button><button id="playAnim">播放</button></div>';props.append(h);setTimeout(()=>wireSpineControls(o),0)}
+}
+function wireSpineControls(o){if(selected!==o||!o.player)return;const p=o.player,sel=$('animSelect'),seek=$('timeSeek'),out=$('timeOut');const anims=p.skeleton?.data?.animations||[];sel.innerHTML='';anims.forEach(a=>{const op=document.createElement('option');op.value=a.name;op.textContent=a.name;sel.append(op)});const duration=()=>{const a=anims.find(x=>x.name===sel.value);return a?.duration||1};function update(){seek.max=duration();seek.value=0;out.textContent='0.00s'}sel.onchange=()=>{p.animationState.setAnimation(0,sel.value,true);update()};seek.oninput=()=>{const track=p.animationState?.tracks?.[0];if(track)track.trackTime=+seek.value;out.textContent=(+seek.value).toFixed(2)+'s'};$('pauseAnim').onclick=()=>p.pause();$('playAnim').onclick=()=>p.play();if(anims.length){p.animationState.setAnimation(0,anims[0].name,true);update()}}
+function mountSpine(o){const host=o.el.firstChild;const id='spine-'+(++playerCounter);host.id=id;try{if(!window.spine?.SpinePlayer){$('status').textContent='Spine Runtime 載入失敗';return}o.player=new spine.SpinePlayer(id,{skeleton:url(o.assets.skeleton),atlas:url(o.assets.atlas),showControls:false,alpha:true,backgroundColor:'#00000000',viewport:{padLeft:0,padRight:0,padTop:0,padBottom:0},success:()=>{if(selected===o)renderProperties()}})}catch(e){console.error(e);$('status').textContent='Spine 載入錯誤：'+e.message}}
+function removeSelected(){if(!selected)return;const o=selected;try{o.player?.dispose()}catch{}o.el.remove();layers=layers.filter(x=>x!==o);select(null)}
+$('deleteBtn').onclick=removeSelected;$('frontBtn').onclick=()=>{if(selected)stage.append(selected.el)};$('backBtn').onclick=()=>{if(selected)stage.insertBefore(selected.el,bg.nextSibling)};$('undoBtn').onclick=()=>select(null);
+$('search').oninput=renderAssets;
+categories.forEach(([cat,name])=>{const b=document.createElement('button');b.textContent=name;b.dataset.cat=cat;b.onclick=()=>setCategory(cat);$('tabs').append(b)});
+document.querySelectorAll('#avatarGroup button').forEach(b=>b.onclick=()=>{active='Avatar';const prefix=b.dataset.cat;assetsEl.innerHTML='';tree.filter(x=>x.path.startsWith(prefix+'/')&&imageExt(x.path)).forEach(item=>{const el=document.createElement('button');el.className='asset';el.innerHTML='<img loading="lazy" src="'+url(item.path)+'"><span>'+label(item.path)+'</span>';el.onclick=()=>addAsset(item.path);assetsEl.append(el)})});
+$('exportBtn').onclick=async()=>{select(null);const canvas=document.createElement('canvas');canvas.width=1800;canvas.height=1300;const ctx=canvas.getContext('2d');const drawImage=(src,x,y,w,h,rot=0)=>new Promise(resolve=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{ctx.save();ctx.translate(x+w/2,y+h/2);ctx.rotate(rot*Math.PI/180);ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore();resolve()};im.onerror=resolve;im.src=src});await drawImage(bg.src,0,0,canvas.width,canvas.height);for(const o of layers){if(o.kind==='spine'){const c=o.el.querySelector('canvas');if(c){ctx.drawImage(c,o.x*canvas.width,o.y*canvas.height,o.w*canvas.width,o.h*canvas.height)}continue}await drawImage(o.el.querySelector('img').src,o.x*canvas.width,o.y*canvas.height,o.w*canvas.width,o.h*canvas.height,o.rotation)}const a=document.createElement('a');a.download='writer-card.png';a.href=canvas.toDataURL('image/png');a.click()};
+async function init(){try{const res=await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/git/trees/'+BRANCH+'?recursive=1');if(!res.ok)throw new Error('GitHub API '+res.status);const data=await res.json();tree=data.tree.filter(x=>x.type==='blob').map(x=>({path:x.path}));$('status').textContent='素材索引載入完成 · '+tree.length+' 個檔案';setCategory('Background');}catch(e){$('status').textContent='素材索引讀取失敗：'+e.message;assetsEl.innerHTML='<div class="empty">無法載入 GitHub 素材索引，請稍後重新整理。</div>'}}
+init();
+})();
+</script>
+</body></html>
