@@ -73,10 +73,60 @@ const translations={
 const reverseTranslations=Object.fromEntries(Object.entries(translations).map(([a,b])=>[b,a]));
 let currentLanguage='zh-Hant';
 const originalTextNodes=new WeakMap();
-function translateText(value,lang){if(lang==='zh-Hant'){let v=reverseTranslations[value]||value;v=v.replace(/^프로필 · (.+)$/,(m,x)=>'頭像 · '+(reverseTranslations[x]||x));v=v.replace(/^(.+) (아직 추가되지 않음)$/,(m,x)=> (reverseTranslations[x]||x)+'（尚未加入）');return v}let v=translations[value]||value;v=v.replace(/^頭像 · (.+)$/,(m,x)=>'프로필 · '+(translations[x]||x));v=v.replace(/^(.+)（尚未加入）$/,(m,x)=> (translations[x]||x)+' 아직 추가되지 않음');return v}
-function applyLanguage(lang){currentLanguage=lang;document.documentElement.lang=lang;const toggleLabel=lang==='ko'?'한국어':'繁體中文';if($('languageToggle').textContent!==toggleLabel)$('languageToggle').textContent=toggleLabel;$('languageToggle').setAttribute('aria-label',lang==='ko'?'언어 전환':'切換語言');document.title=lang==='ko'?'작가 카드 제작기':'作家卡片製作器';document.querySelectorAll('[placeholder]').forEach(el=>{const base=el.dataset.zhPlaceholder??el.getAttribute('placeholder');if(!el.dataset.zhPlaceholder)el.dataset.zhPlaceholder=base;el.setAttribute('placeholder',translateText(el.dataset.zhPlaceholder,lang))});document.querySelectorAll('[aria-label]').forEach(el=>{const base=el.dataset.zhAriaLabel??el.getAttribute('aria-label');if(!el.dataset.zhAriaLabel)el.dataset.zhAriaLabel=base;el.setAttribute('aria-label',translateText(el.dataset.zhAriaLabel,lang))});document.querySelectorAll('[title]').forEach(el=>{const base=el.dataset.zhTitle??el.getAttribute('title');if(!el.dataset.zhTitle)el.dataset.zhTitle=base;el.setAttribute('title',translateText(el.dataset.zhTitle,lang))});const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;while(node=walker.nextNode()){if(node.parentElement?.closest('#stage,script,style,textarea'))continue;const base=originalTextNodes.get(node)??node.nodeValue;originalTextNodes.set(node,base);let value=translateText(base,lang);if(lang==='ko'){value=value.replace(/^(\d+) 項$/,'$1개').replace(/^圖層 (\d+) \/ (\d+)$/,'레이어 $1 / $2').replace(/^素材索引載入完成 · (\d+) 個檔案$/,'소재 목록 로드 완료 · $1개 파일')}else{value=value.replace(/^(\d+)개$/,'$1 項').replace(/^레이어 (\d+) \/ (\d+)$/,'圖層 $1 / $2').replace(/^소재 목록 로드 완료 · (\d+)개 파일$/,'素材索引載入完成 · $1 個檔案')}if(node.nodeValue!==value)node.nodeValue=value}}
-$('languageToggle').addEventListener('click',()=>{applyLanguage(currentLanguage==='zh-Hant'?'ko':'zh-Hant');if(typeof renderLayerList==='function')renderLayerList()});
-const languageObserver=new MutationObserver(()=>{if(currentLanguage!=='zh-Hant')applyLanguage(currentLanguage)});
+function translateText(value,lang){
+ if(lang==='zh-Hant'){
+  let v=reverseTranslations[value]||value;
+  v=v.replace(/^프로필 · (.+)$/,(m,x)=>'頭像 · '+(reverseTranslations[x]||x));
+  v=v.replace(/^(.+) (아직 추가되지 않음)$/,(m,x)=>(reverseTranslations[x]||x)+'（尚未加入）');
+  v=v.replace(/^(\d+)개$/,'$1 項').replace(/^레이어 (\d+) \/ (\d+)$/,'圖層 $1 / $2').replace(/^소재 목록 로드 완료 · (\d+)개 파일$/,'素材索引載入完成 · $1 個檔案');
+  return v;
+ }
+ let v=translations[value]||value;
+ v=v.replace(/^頭像 · (.+)$/,(m,x)=>'프로필 · '+(translations[x]||x));
+ v=v.replace(/^(.+)（尚未加入）$/,(m,x)=>(translations[x]||x)+' 아직 추가되지 않음');
+ v=v.replace(/^(\d+) 項$/,'$1개').replace(/^圖層 (\d+) \/ (\d+)$/,'레이어 $1 / $2').replace(/^素材索引載入完成 · (\d+) 個檔案$/,'소재 목록 로드 완료 · $1개 파일');
+ return v;
+}
+function translateTextNode(node,lang){
+ if(!node||node.nodeType!==Node.TEXT_NODE||node.parentElement?.closest('#stage,script,style,textarea'))return;
+ const base=originalTextNodes.get(node)??node.nodeValue;
+ originalTextNodes.set(node,base);
+ const value=translateText(base,lang);
+ if(node.nodeValue!==value)node.nodeValue=value;
+}
+function translateElement(el,lang){
+ if(!el||el.nodeType!==Node.ELEMENT_NODE||el.closest?.('#stage,script,style,textarea'))return;
+ [['placeholder','zhPlaceholder'],['aria-label','zhAriaLabel'],['title','zhTitle']].forEach(([attr,key])=>{
+  if(!el.hasAttribute(attr))return;
+  if(!el.dataset[key])el.dataset[key]=el.getAttribute(attr);
+  const value=translateText(el.dataset[key],lang);
+  if(el.getAttribute(attr)!==value)el.setAttribute(attr,value);
+ });
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode()))translateTextNode(node,lang);
+}
+function translateSubtree(node,lang){
+ if(node.nodeType===Node.TEXT_NODE){translateTextNode(node,lang);return}
+ if(node.nodeType===Node.ELEMENT_NODE)translateElement(node,lang);
+}
+function applyLanguage(lang){
+ currentLanguage=lang;
+ document.documentElement.lang=lang;
+ const toggleLabel=lang==='ko'?'한국어':'繁體中文';
+ if($('languageToggle').textContent!==toggleLabel)$('languageToggle').textContent=toggleLabel;
+ $('languageToggle').setAttribute('aria-label',lang==='ko'?'언어 전환':'切換語言');
+ document.title=lang==='ko'?'작가 카드 제작기':'作家卡片製作器';
+ translateElement(document.body,lang);
+}
+$('languageToggle').addEventListener('click',()=>{
+ applyLanguage(currentLanguage==='zh-Hant'?'ko':'zh-Hant');
+ if(typeof renderLayerList==='function')renderLayerList();
+});
+const languageObserver=new MutationObserver(records=>{
+ if(currentLanguage==='zh-Hant')return;
+ records.forEach(record=>record.addedNodes.forEach(node=>translateSubtree(node,currentLanguage)));
+});
 languageObserver.observe(document.body,{subtree:true,childList:true});
 
 const imageExt=p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p);
