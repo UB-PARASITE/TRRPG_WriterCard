@@ -113,7 +113,7 @@ function translateSubtree(node,lang){
 function applyLanguage(lang){
  currentLanguage=lang;
  document.documentElement.lang=lang;
- const toggleLabel=lang==='ko'?'한국어':'繁體中文';
+ const toggleLabel=lang==='ko'?'繁體中文':'한국어';
  if($('languageToggle').textContent!==toggleLabel)$('languageToggle').textContent=toggleLabel;
  $('languageToggle').setAttribute('aria-label',lang==='ko'?'언어 전환':'切換語言');
  document.title=lang==='ko'?'작가 카드 제작기':'作家卡片製作器';
