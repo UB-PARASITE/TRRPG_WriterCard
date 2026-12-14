@@ -129,6 +129,9 @@ const languageObserver=new MutationObserver(records=>{
 });
 languageObserver.observe(document.body,{subtree:true,childList:true});
 
+// 初始化目前語言及語言切換按鈕（按鈕顯示可切換的目標語言）
+applyLanguage(currentLanguage);
+
 const imageExt=p=>/\.(png|jpg|jpeg|webp|gif)$/i.test(p);
 function label(p){return p.split('/').pop().replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}
 function assetKey(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/\s*\(\d+\)$/,'').replace(/[^a-z0-9]/gi,'').toLowerCase()}
